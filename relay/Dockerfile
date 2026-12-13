@@ -2,7 +2,7 @@
 FROM alpine:3.23 AS build
 RUN apk add --no-cache cmake g++ git make linux-headers
 ARG ENGINE_REPO=https://github.com/RAC-Native/rac-engine.git
-ARG ENGINE_COMMIT=4359f81c8ad4b01dd9b4264fb18b18e2c50ed8ee
+ARG ENGINE_COMMIT=2e55e0c0b7759747b220d22bcef7ec34397c483d
 WORKDIR /engine
 RUN git init -q . && git remote add origin "$ENGINE_REPO" && git fetch -q --depth 1 origin "$ENGINE_COMMIT" && git checkout -q FETCH_HEAD
 RUN cmake -S tools/net_server -B /build -DCMAKE_EXE_LINKER_FLAGS=-static && cmake --build /build -j 2
