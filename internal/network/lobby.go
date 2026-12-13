@@ -3,6 +3,7 @@
 package network
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -40,7 +41,9 @@ type Lobby struct {
 	DropIn        bool              `json:"drop_in"`
 	Extra         map[string]string `json:"extra,omitempty"`
 	Join          Join              `json:"join"`
-	AgeSeconds    int64             `json:"age_s"`
+	// Key is the host's public key (the engine's host_key.h). Players accept no other host, so the relay cannot pose as it.
+	Key        string `json:"key"`
+	AgeSeconds int64  `json:"age_s"`
 }
 
 // Joinable says whether a new player could get in now.
@@ -67,6 +70,7 @@ type Create struct {
 	Update
 	Sim           string `json:"sim"`
 	ProtocolMajor uint16 `json:"protocol_major"`
+	Key           string `json:"key"`
 	Code          string `json:"code"` // either the relay's session code ...
 	Port          int    `json:"port"` // ... or an open UDP port on the calling machine
 }
@@ -149,6 +153,15 @@ func text(field, s string, max int) (string, error) {
 		return "", fmt.Errorf("%s: at most %d bytes", field, max)
 	}
 	return s, nil
+}
+
+// checkKey accepts 32 bytes in base64url without padding, in their one spelling.
+func checkKey(s string) error {
+	b, err := base64.RawURLEncoding.Strict().DecodeString(s)
+	if err != nil || len(b) != 32 || len(s) != 43 {
+		return errors.New("key: the host's public key, 43 characters of base64url, is required")
+	}
+	return nil
 }
 
 const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"

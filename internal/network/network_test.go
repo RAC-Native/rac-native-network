@@ -68,8 +68,11 @@ func (r *rig) call(method, path, token, body string, from ...string) answer {
 	return a
 }
 
+// the bytes 0 to 31
+const key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+
 func game(code string, more string) string {
-	return fmt.Sprintf(`{"sim":"abc","protocol_major":1,"name":"Veldin","players":1,"max_players":4,"code":%q%s}`, code, more)
+	return fmt.Sprintf(`{"sim":"abc","protocol_major":1,"name":"Veldin","players":1,"max_players":4,"key":%q,"code":%q%s}`, key, code, more)
 }
 
 func want(t *testing.T, a answer, status int, code string) {
@@ -83,7 +86,7 @@ func TestLifeOfALobby(t *testing.T) {
 	r := newRig(t, nil)
 	a := r.call("POST", "/v1/games/1/lobbies", "", game("k7qm 2xa", `,"a_future_field":{"x":1},"extra":{"bolts":"on"}`))
 	want(t, a, 201, "")
-	if a.Lobby.Join.Code != "K7QM-2XA" || a.Lobby.State != StateLobby || a.Lobby.Extra["bolts"] != "on" || len(a.Token) != 64 {
+	if a.Lobby.Join.Code != "K7QM-2XA" || a.Lobby.State != StateLobby || a.Lobby.Extra["bolts"] != "on" || a.Lobby.Key != key || len(a.Token) != 64 {
 		t.Fatalf("%+v", a)
 	}
 	path := "/v1/games/1/lobbies/" + a.Lobby.ID
@@ -170,6 +173,7 @@ func TestGamesAreApart(t *testing.T) {
 
 func TestRefused(t *testing.T) {
 	r := newRig(t, nil)
+	without := func(field string) string { return strings.Replace(game("K7QM-2XA", ""), field, "", 1) }
 	for what, body := range map[string]string{
 		"not json":      `nope`,
 		"relay in code": game("K7QM-2XA@evil.example", ""),
@@ -182,9 +186,16 @@ func TestRefused(t *testing.T) {
 		"state":         game("K7QM-2XA", `,"state":"ended"`),
 		"blank name":    strings.Replace(game("K7QM-2XA", ""), "Veldin", `\n\u200b `, 1),
 		"long mode":     game("K7QM-2XA", `,"mode":"`+strings.Repeat("x", 33)+`"`),
-		"no name":       `{"sim":"abc","protocol_major":1,"max_players":4,"code":"K7QM-2XA"}`,
-		"no sim":        `{"protocol_major":1,"name":"a","max_players":4,"code":"K7QM-2XA"}`,
-		"no players":    `{"sim":"abc","protocol_major":1,"name":"a","code":"K7QM-2XA"}`,
+		"key in code":   game("K7QM-2XA#"+key, ""),
+		"no name":       without(`"name":"Veldin",`),
+		"no sim":        without(`"sim":"abc",`),
+		"no players":    without(`"max_players":4,`),
+		"no protocol":   without(`"protocol_major":1,`),
+		"no key":        without(`"key":"` + key + `",`),
+		"short key":     strings.Replace(game("K7QM-2XA", ""), key, key[1:], 1),
+		"key alphabet":  strings.Replace(game("K7QM-2XA", ""), key, "+"+key[1:], 1),
+		"key spelling":  strings.Replace(game("K7QM-2XA", ""), key, key[:42]+"9", 1), // bits past the key's
+		"key and more":  strings.Replace(game("K7QM-2XA", ""), key, key+`\n`, 1),
 	} {
 		if a := r.call("POST", "/v1/games/1/lobbies", "", body); a.Status != 400 || a.Error.Code != "invalid" {
 			t.Errorf("%s: %d %+v", what, a.Status, a.Error)

@@ -4,6 +4,10 @@
 - **The directory is HTTPS only**, with a certificate from a public authority (through the proxy) or a pinned key.
 - **The game traffic** goes over UDP, not through the directory. The engine encrypts it between the players (X25519 and
   XChaCha20-Poly1305, rac-engine's `docs/online.md` 9.10). The relay forwards sealed packets and cannot read them.
+- **The relay cannot pose as the host.** Each game is listed with its host's public key, and a player who joins from the list
+  accepts only the host that proves it holds the secret half (online.md 9.27).
+- **The relay remembers nothing of an address that has not proven it is real**, and stops answering a source that tries many
+  wrong codes.
 - **Only the host changes its lobby**: a random 256-bit token, kept as a hash and compared in constant time.
 - **Nobody can list someone else's address**: a directly reachable host is listed at the address its request came from, and a
   code can only be one of the network's own relay. The list cannot be used to aim players at a third party.
@@ -15,18 +19,17 @@
   limits on memory and processes.
 
 ## What is not
-- **The host's identity.** The engine's key exchange is anonymous (online.md 9.6), so whoever runs the relay could place
-  themselves between two players. Use a relay you trust. A host key vouched for by the directory is the planned fix, and
-  fits the API as a new field.
+- **The network's operator.** The list says which key a host has, so whoever runs the directory could name their own. Use a
+  network you trust, or your own.
+- **A code read aloud.** `K7QM-2XA` alone does not carry the host's key, so it is as safe as the relay is honest. The full code,
+  made to be copied, does: `K7QM-2XA@relay.example.org#<key>`. A game found on the local network has no key either.
 - **Listed games are public.** Anyone can read a listed code and try to join. A game between friends is simply not listed:
   the code alone is enough.
 - **Players who connect directly learn each other's address**, as in any peer-to-peer game. The host can keep a game on the
   relay (`LobbyConfig::punching`).
 - **A false lobby** can be listed with a made-up code. Joining it fails, and it counts towards its sender's limit.
 - **A lapsed lobby's code can be listed by someone else** who read it on the list, under another name, until that entry ends.
-  The code still leads to the real host's game, and its listing comes back when the other one stops.
-- **The relay does not prove a sender's address** before it remembers it. It amplifies nothing, but a flood from many forged
-  addresses can fill its table for as long as it lasts.
+  Listed with another key, it cannot be joined. The real listing comes back when the other one stops.
 
 ## Reporting
 Open a private report from the repository's *Security* tab.

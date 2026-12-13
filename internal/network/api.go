@@ -178,6 +178,10 @@ func (s *Server) lobby(game uint32, c *Create, ip netip.Addr) (Lobby, error) {
 	if l.Sim == "" {
 		return l, errors.New("sim: required")
 	}
+	if err = checkKey(c.Key); err != nil {
+		return l, err
+	}
+	l.Key = c.Key
 	switch {
 	case (c.Code == "") == (c.Port == 0):
 		return l, errors.New("one of code and port: required")

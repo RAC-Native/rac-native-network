@@ -48,10 +48,12 @@ Newest first, 200 at most. `total` counts every match. The filters, all optional
   "id": "9f2c51d07a3be846", "game_id": 1, "sim": "2f6c1a", "protocol_major": 1, "build": "rac1 1.0",
   "name": "Veldin together", "mode": "coop", "map": "Veldin", "players": 1, "max_players": 4, "state": "lobby",
   "password": false, "drop_in": true, "extra": {"difficulty": "hard"},
-  "join": {"code": "K7QM-2XA"}, "age_s": 12}]}
+  "join": {"code": "K7QM-2XA"}, "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", "age_s": 12}]}
 ```
 
-`join` has either `code`, joined through the network's relay, or `address` (`ip:port`), joined directly. A quick match is
+`join` has either `code`, joined through the network's relay, or `address` (`ip:port`), joined directly. `key` is
+the host's public key: a game joins with it and accepts no other host (rac-engine's `docs/online.md` 9.27), so neither the relay
+nor anyone else on the way can pose as the host. A quick match is
 this request with `sim` and `joinable=1`, and joining the first that answers.
 
 ## `POST /v1/games/{game}/lobbies`
@@ -63,6 +65,7 @@ this request with `sim` and `joinable=1`, and joining the first that answers.
 | `protocol_major` | required |
 | `max_players` | required, 1 to 64 |
 | `code` or `port` | exactly one. `code`: from the network's relay. `port`: an open UDP port from 1024 up, on the machine that sends the request |
+| `key` | required: the host's public key, 32 bytes in base64url without padding (43 characters) |
 | `players` | 0 to `max_players` |
 | `state` | `lobby` (default) or `playing` |
 | `mode`, `map`, `build` | 32, 48 and 64 bytes |
@@ -80,7 +83,7 @@ that off.
 
 Both need `Authorization: Bearer <token>`.
 
-`PATCH` takes the fields that change (not `sim`, `protocol_major`, `code` or `port`). `{}` is a heartbeat. Send one every
+`PATCH` takes the fields that change (not `sim`, `protocol_major`, `key`, `code` or `port`). `{}` is a heartbeat. Send one every
 `heartbeat_s`, and one when something changes. A lobby not heard from for `expiry_s` is gone. On `404` the host creates it
 again: the server may have restarted.
 
