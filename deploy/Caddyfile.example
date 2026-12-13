@@ -1,0 +1,5 @@
+# Caddy gets and renews the certificate by itself (ports 80 and 443 must reach this machine).
+rac.example.org {
+	reverse_proxy 127.0.0.1:8470
+	header Strict-Transport-Security "max-age=31536000"
+}

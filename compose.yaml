@@ -1,0 +1,36 @@
+# RAC Native Network behind an HTTPS proxy you already have (Caddy, Traefik, nginx): see deploy/Caddyfile.example.
+# No proxy and no domain name? Add the second file: docker compose -f compose.yaml -f compose.self-signed.yaml up -d
+services:
+  network:
+    build:
+      context: .
+      args:
+        VERSION: ${RNN_VERSION:-dev}
+    image: rac-native-network
+    environment:
+      RNN_NAME: ${RNN_NAME:-RAC Native Network}
+      RNN_MESSAGE: ${RNN_MESSAGE:-}
+      RNN_RELAY: ${RNN_HOST:?set RNN_HOST in .env, the name or address players reach}:${RNN_RELAY_PORT:-47110}
+      RNN_TRUSTED_PROXIES: private # safe: the port below is open to this machine only
+    ports:
+      - "127.0.0.1:${RNN_PORT:-8470}:8470"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 64
+
+  relay:
+    build: ./relay
+    image: rac-native-network-relay
+    command: ["--relay", "--port", "${RNN_RELAY_PORT:-47110}", "--ipv6"]
+    # the host's network: the relay introduces players by the public address it sees them at, which Docker's own can hide.
+    # It also leaves this port to the machine's firewall (a published port would go around ufw).
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 16

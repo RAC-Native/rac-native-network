@@ -1,0 +1,14 @@
+# HTTPS without a proxy or a domain name: the server makes its own certificate, kept in a volume, and prints the address to
+# give to players (docker compose logs network). Keep the volume: a new certificate is a new address.
+services:
+  network:
+    environment:
+      RNN_TLS: self-signed
+      RNN_TRUSTED_PROXIES: ""
+    ports: !override
+      - "0.0.0.0:${RNN_PORT:-8470}:8470"
+    volumes:
+      - identity:/data
+
+volumes:
+  identity:

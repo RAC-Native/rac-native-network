@@ -1,0 +1,8 @@
+# for run.sh: a Caddy in front with a local certificate, as a real server has
+services:
+  proxy:
+    image: caddy:2-alpine
+    network_mode: host
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./tests/e2e/Caddyfile:/etc/caddy/Caddyfile:ro
