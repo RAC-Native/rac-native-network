@@ -29,3 +29,8 @@ jobs:
           git -C engine fetch -q --depth 1 https://github.com/RAC-Native/rac-engine.git "$commit"
           git -C engine checkout -q FETCH_HEAD
       - run: tests/e2e/run.sh engine
+      - name: the engine's own network tests, with sanitizers
+        run: |
+          cmake -S engine/tests/net -B build/net -DCMAKE_BUILD_TYPE=Debug -DSANITIZE=ON >/dev/null
+          cmake --build build/net -j 4 >/dev/null
+          ctest --test-dir build/net --output-on-failure

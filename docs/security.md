@@ -23,6 +23,8 @@
 - **Players who connect directly learn each other's address**, as in any peer-to-peer game. The host can keep a game on the
   relay (`LobbyConfig::punching`).
 - **A false lobby** can be listed with a made-up code. Joining it fails, and it counts towards its sender's limit.
+- **A lapsed lobby's code can be listed by someone else** who read it on the list, under another name, until that entry ends.
+  The code still leads to the real host's game, and its listing comes back when the other one stops.
 - **The relay does not prove a sender's address** before it remembers it. It amplifies nothing, but a flood from many forged
   addresses can fill its table for as long as it lasts.
 

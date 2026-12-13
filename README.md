@@ -55,6 +55,7 @@ Set these in `.env` for Compose. `rac-native-network -help` lists every flag for
 
 ## Documentation
 
+- [deploy/README.md](deploy/README.md): putting a network online, step by step.
 - [docs/protocol.md](docs/protocol.md): the API, for anyone writing a client.
 - [docs/security.md](docs/security.md): what is protected, what is not, and why.
 
