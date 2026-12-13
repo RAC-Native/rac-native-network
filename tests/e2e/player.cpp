@@ -24,6 +24,8 @@ uint64_t now() {
     return static_cast<uint64_t>(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
+int message(const SessionEvent& e) { return e.kind == SessionEvent::Kind::kMessage && e.type == kMessage ? 1 : 0; }
+
 // hosts or joins once the directory allows it; true: the lobby has begun
 bool begin(bool host, const std::string& name, Directory& network, LobbyModel& lobby) {
     if (network.state() != Directory::State::kReady) return false;
@@ -90,14 +92,13 @@ int main(int argc, char** argv) {
             Session& session = *lobby.session();
             if (sent < kMessages && session.send(kAllMembers, Channel::kReliable, kMessage, &sent, sizeof sent)) ++sent;
             session.update(now());
-            while (session.poll(e)) got += e.kind == SessionEvent::Kind::kMessage && e.type == kMessage;
+            while (session.poll(e)) got += message(e);
             lobby.update(now());
             for (const LobbyRow& r : lobby.rows()) direct |= !r.local && r.direct;
             if (!done && got == kMessages && sent == kMessages) done = now();
         } else if (begun) {
             lobby.update(now());
-            while (lobby.poll(e)) {
-            }
+            while (lobby.poll(e)) got += message(e);  // the other side's first can arrive together with the start
             const bool in = lobby.state() == LobbyState::kHosting || lobby.state() == LobbyState::kLobby;
             if (in && !ready) ready = lobby.set_ready(true);
             if (in && host && lobby.rows().size() == 2 && lobby.rows()[0].ready && lobby.rows()[1].ready) lobby.start(7);
