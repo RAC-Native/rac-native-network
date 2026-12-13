@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the engine, at the relay's commit
+        run: |
+          commit=$(sed -n 's/^ARG ENGINE_COMMIT=//p' relay/Dockerfile)
+          git init -q engine
+          git -C engine fetch -q --depth 1 https://github.com/RAC-Native/rac-engine.git "$commit"
+          git -C engine checkout -q FETCH_HEAD
+      - run: tests/e2e/run.sh engine

@@ -1,0 +1,68 @@
+# RAC Native Network
+
+A small, self-hostable matchmaking server for the Ratchet & Clank native ports. Hosts list their games, players find one
+and join it. It runs no game: a game runs on its players' machines.
+
+It is two small programs:
+
+| | What it does | Port |
+|---|---|---|
+| **network** (this repository, Go) | the list of open games, one list per game, over HTTPS | behind your HTTPS proxy, or its own |
+| **relay** ([rac-engine](https://github.com/RAC-Native/rac-engine)'s `rac-net-server --relay`, unchanged) | gives a host its code, introduces players to each other, and forwards their encrypted packets when their routers do not let them connect directly | UDP 47110 |
+
+There are no accounts, nothing is stored on disk, and no player address is logged by the directory. Players choose the
+server in the game's settings, so anyone can run one.
+
+## Run your own
+
+You need Docker with Compose, and UDP port 47110 open on the firewall and forwarded by the router.
+
+```bash
+git clone https://github.com/RAC-Native/rac-native-network
+cd rac-native-network
+cp .env.example .env    # set RNN_HOST: the name players reach this machine at
+```
+
+**With a domain name** (recommended). Point it straight at the machine, put an HTTPS proxy in front
+([Caddy example](deploy/Caddyfile.example)), then:
+
+```bash
+docker compose up -d --build
+```
+
+Players enter `rac.example.org`.
+
+**Without a domain name.** The server makes its own certificate and prints an address that contains the fingerprint of its
+key. Clients accept that key and no other.
+
+```bash
+docker compose -f compose.yaml -f compose.self-signed.yaml up -d --build
+docker compose logs network    # https://YOUR-HOST:8470#sha256=...
+```
+
+Forward TCP 8470 as well, and give players that whole address. Keep the `identity` volume: a new key is a new address.
+
+## Settings
+
+Set these in `.env` for Compose. `rac-native-network -help` lists every flag for running the program on its own.
+
+| | |
+|---|---|
+| `RNN_HOST` | the name or address players reach this machine at (required) |
+| `RNN_NAME`, `RNN_MESSAGE` | shown to players |
+| `RNN_PORT` | the directory's port (8470) |
+| `RNN_RELAY_PORT` | the relay's UDP port (47110) |
+
+## Documentation
+
+- [docs/protocol.md](docs/protocol.md): the API, for anyone writing a client.
+- [docs/security.md](docs/security.md): what is protected, what is not, and why.
+
+## Development
+
+```bash
+go vet ./... && go test -race ./...
+tests/e2e/run.sh PATH/TO/rac-engine    # the real images, the real relay, two players
+```
+
+MIT license.

@@ -1,0 +1,101 @@
+# The API, version 1
+
+JSON over HTTPS. A client is given one address, the network's, and asks `/v1/info` for the rest.
+
+Rules that keep old and new clients working together: a server ignores fields it does not know, a client does the same, and
+a field never changes its meaning. A change that breaks this is a `/v2`, listed in `info.api`.
+
+## The network's address
+
+What a player types:
+- `rac.example.org` or `rac.example.org:8443`: HTTPS, with a certificate checked as usual.
+- `https://203.0.113.5:8470#sha256=<pin>`: a self-signed server. The client skips the usual checks and instead requires the
+  certificate's public key (SubjectPublicKeyInfo, DER) to have this SHA-256, written in base64url without padding. Any other
+  key is refused before anything is sent.
+
+A client never uses plain HTTP, and never falls back from a pin that does not match.
+
+## `GET /v1/info`
+
+```json
+{"service": "rac-native-network", "api": [1], "version": "1.0.0", "name": "RAC Native Network", "message": "",
+ "relay": "rac.example.org:47110", "heartbeat_s": 15, "expiry_s": 45}
+```
+
+`relay` is where hosts register and where the codes in this network's lists are valid. Empty: there is none.
+
+## Every game is apart
+
+Lobbies live under their game: `/v1/games/{game}/lobbies`, where `{game}` is the engine's `RAC_GAME_ID` (1 to 4 for the four
+games; a mod uses its own number). No request returns lobbies of two games, and a lobby's id means nothing under another
+game's path. The engine checks again when players connect: a game refuses a peer with another game id, protocol major or
+simulation id, so even a code typed by hand cannot join two different games.
+
+## `GET /v1/games/{game}/lobbies`
+
+Newest first, 200 at most. `total` counts every match. The filters, all optional:
+
+| | |
+|---|---|
+| `protocol_major` | the same `rac::net` protocol major |
+| `sim` | exactly this simulation id (the same build and the same mods) |
+| `mode` | exactly this mode |
+| `joinable=1` | there is room, and the game has not started or lets players drop in |
+| `limit` | fewer than 200 |
+
+```json
+{"total": 1, "lobbies": [{
+  "id": "9f2c51d07a3be846", "game_id": 1, "sim": "2f6c1a", "protocol_major": 1, "build": "rac1 1.0",
+  "name": "Veldin together", "mode": "coop", "map": "Veldin", "players": 1, "max_players": 4, "state": "lobby",
+  "password": false, "drop_in": true, "extra": {"difficulty": "hard"},
+  "join": {"code": "K7QM-2XA"}, "age_s": 12}]}
+```
+
+`join` has either `code`, joined through the network's relay, or `address` (`ip:port`), joined directly. A quick match is
+this request with `sim` and `joinable=1`, and joining the first that answers.
+
+## `POST /v1/games/{game}/lobbies`
+
+| Field | |
+|---|---|
+| `name` | required, 48 bytes |
+| `sim` | required, 64 bytes |
+| `protocol_major` | required |
+| `max_players` | required, 1 to 64 |
+| `code` or `port` | exactly one. `code`: from the network's relay. `port`: an open UDP port from 1024 up, on the machine that sends the request |
+| `players` | 0 to `max_players` |
+| `state` | `lobby` (default) or `playing` |
+| `mode`, `map`, `build` | 32, 48 and 64 bytes |
+| `password`, `drop_in` | shown to players; the host enforces them |
+| `extra` | the game's own, at most 16 pairs of strings (32 and 64 bytes) |
+
+Texts are one line of UTF-8; unprintable characters are removed. The answer is `201` with `{"token": "...", "lobby": {...}}`.
+The token is needed to change the lobby: keep it in memory, never show it.
+
+With `port` the host's address is published to everyone who reads the list. A game must ask the player first. With `code` it
+is not, but the relay still introduces players who join to each other so they can connect directly, unless the host turned
+that off.
+
+## `PATCH` and `DELETE /v1/games/{game}/lobbies/{id}`
+
+Both need `Authorization: Bearer <token>`.
+
+`PATCH` takes the fields that change (not `sim`, `protocol_major`, `code` or `port`). `{}` is a heartbeat. Send one every
+`heartbeat_s`, and one when something changes. A lobby not heard from for `expiry_s` is gone. On `404` the host creates it
+again: the server may have restarted.
+
+`DELETE` unlists it and answers `204`.
+
+## Errors
+
+`{"error": {"code": "invalid", "message": "name: required"}}`. Act on `code`; `message` is for logs.
+
+| Status | `code` | |
+|---|---|---|
+| 400 | `invalid`, `bad_request` | the request is wrong: do not repeat it |
+| 403 | `wrong_token` | |
+| 404 | `not_found` | gone, expired, or another game's |
+| 409 | `already_listed` | this code or address is in a list already |
+| 413 | `too_large` | over 8 KiB |
+| 429 | `rate_limited`, `too_many_lobbies` | wait `Retry-After` seconds; eight lobbies per address |
+| 503 | `full` | 2,000 lobbies |
