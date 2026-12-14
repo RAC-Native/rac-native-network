@@ -19,6 +19,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 64m
+    cpus: 1
     pids_limit: 64
 
   relay:
@@ -33,4 +34,10 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
+    cpus: 1
     pids_limit: 16
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: rac-network # deploy/firewall.nft knows it by this name

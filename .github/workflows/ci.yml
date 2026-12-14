@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # a hole found in Go's library since the last push shows here
 permissions:
   contents: read
 jobs:
@@ -28,7 +30,10 @@ jobs:
           git init -q engine
           git -C engine fetch -q --depth 1 https://github.com/RAC-Native/rac-engine.git "$commit"
           git -C engine checkout -q FETCH_HEAD
+      - name: the firewall of a server, so the test runs inside it
+        run: sed 's/= 47110/= 47910/' deploy/firewall.nft | sudo nft -f -
       - run: tests/e2e/run.sh engine
+      - run: sudo nft list table inet rac_network
       - name: the engine's own network tests, with sanitizers
         run: |
           cmake -S engine/tests/net -B build/net -DCMAKE_BUILD_TYPE=Debug -DSANITIZE=ON >/dev/null

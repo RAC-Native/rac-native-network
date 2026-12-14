@@ -16,7 +16,8 @@
 - **Limits** per IPv4 address or IPv6 /64: requests, new lobbies, and lobbies at once, and clients on the relay. Also limits
   on the size of a request, the time it may take, and the lobbies in all.
 - **The containers** hold one static binary, run as an ordinary user with no capabilities, on a read-only file system, with
-  limits on memory and processes.
+  limits on memory, processor and processes. With [deploy/firewall.nft](../deploy/firewall.nft) they cannot open a connection to
+  anything, and the relay's traffic has a ceiling, for each address and in all.
 
 ## What is not
 - **The network's operator.** The list says which key a host has, so whoever runs the directory could name their own. Use a

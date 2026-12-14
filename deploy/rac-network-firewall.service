@@ -1,0 +1,13 @@
+[Unit]
+Description=RAC Native Network: its containers may only answer
+Before=docker.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/rac-network.nft
+ExecStop=/usr/sbin/nft delete table inet rac_network
+
+[Install]
+WantedBy=multi-user.target
