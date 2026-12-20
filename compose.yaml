@@ -12,6 +12,15 @@ services:
       RNN_MESSAGE: ${RNN_MESSAGE:-}
       RNN_RELAY: ${RNN_HOST:?set RNN_HOST in .env, the name or address players reach}:${RNN_RELAY_PORT:-47110}
       RNN_TRUSTED_PROXIES: private # safe: the port below is open to this machine only
+      # chat logs and the admin page (docs/protocol.md "Chat logs"), off unless set in .env
+      RNN_CHAT_DIR: ${RNN_CHAT_DIR:-}
+      RNN_CHAT_KEY: ${RNN_CHAT_KEY:-}
+      RNN_CHAT_DAYS: ${RNN_CHAT_DAYS:-90}
+      RNN_CHAT_MAX_MB: ${RNN_CHAT_MAX_MB:-500}
+      RNN_ADMIN_TOKEN: ${RNN_ADMIN_TOKEN:-}
+      RNN_ADMIN_ALLOW: ${RNN_ADMIN_ALLOW:-}
+    volumes:
+      - chats:/data/chats
     ports:
       - "127.0.0.1:${RNN_PORT:-8470}:8470"
     restart: unless-stopped
@@ -36,6 +45,9 @@ services:
     mem_limit: 128m
     cpus: 1
     pids_limit: 16
+
+volumes:
+  chats:
 
 networks:
   default:

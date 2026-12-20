@@ -27,7 +27,9 @@ type Config struct {
 	Relay          string // the relay's public "host:port"; empty: none, only hosts with an open port can be listed
 	Heartbeat      time.Duration
 	TrustedProxies []netip.Prefix
-	AllowPrivate   bool // list hosts with a private address (a network for one LAN)
+	AllowPrivate   bool       // list hosts with a private address (a network for one LAN)
+	Chat           *ChatStore // nil: no chat logs (chat.go)
+	Admin          ChatAdmin  // who reads them
 	Log            *slog.Logger
 }
 
@@ -39,13 +41,16 @@ type Server struct {
 	store   *Store
 	all     *Limiter // every request
 	creates *Limiter // new lobbies
+	chats   *Limiter // new chat logs
+	logins  *Limiter // wrong admin tokens
 }
 
 func NewServer(cfg Config, store *Store) *Server {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Server{cfg: cfg, store: store, all: NewLimiter(5, 60), creates: NewLimiter(0.1, 10)}
+	return &Server{cfg: cfg, store: store, all: NewLimiter(5, 60), creates: NewLimiter(0.1, 10),
+		chats: NewLimiter(1.0/300, 6), logins: NewLimiter(1.0/60, 10)}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -58,6 +63,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/games/{game}/lobbies/{id}", s.get)
 	mux.HandleFunc("PATCH /v1/games/{game}/lobbies/{id}", s.update)
 	mux.HandleFunc("DELETE /v1/games/{game}/lobbies/{id}", s.remove)
+	s.chatRoutes(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() { // net/http would log it with the caller's address
 			if p := recover(); p != nil {
@@ -80,7 +86,11 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		limit := int64(maxBody)
+		if strings.HasSuffix(r.URL.Path, "/lines") {
+			limit = maxLinesBody
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -100,6 +110,7 @@ func (s *Server) info(w http.ResponseWriter, _ *http.Request) {
 		"relay":       s.cfg.Relay,
 		"heartbeat_s": int(s.cfg.Heartbeat / time.Second),
 		"expiry_s":    int(s.store.Expiry / time.Second),
+		"chat_log":    s.chatInfo(),
 	})
 }
 

@@ -1,0 +1,74 @@
+:root {
+  --bg: #0e1117; --panel: #161b24; --line: #232a36; --text: #e6e9ef; --dim: #8a93a6; --accent: #f2b233; --live: #4cd07d;
+  --danger: #e5534b; color-scheme: dark;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); }
+body { display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.quiet { background: none; }
+button.danger:hover { border-color: var(--danger); color: var(--danger); }
+input[type=search], input[type=password] {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; width: 100%;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand span[data-t] { color: var(--dim); }
+.bolt {
+  width: 14px; height: 14px; background: var(--accent); transform: rotate(45deg); border-radius: 2px;
+  box-shadow: 0 0 10px #f2b23366;
+}
+.actions { display: flex; gap: 8px; }
+
+.login { margin: 12vh auto; width: min(380px, 90vw); display: grid; gap: 12px; }
+.login h1 { margin: 0; font-size: 22px; }
+.login p { margin: 0; color: var(--dim); }
+.error { color: var(--danger); min-height: 1.2em; }
+
+main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 10px; }
+#chats { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+#chats li { padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+#chats li:hover { background: var(--panel); }
+#chats li.on { background: var(--panel); border-color: var(--accent); }
+#chats .t { display: flex; align-items: center; gap: 6px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#chats .s { color: var(--dim); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); flex: none; box-shadow: 0 0 6px var(--live); }
+
+#view { position: relative; display: flex; flex-direction: column; min-height: 0; }
+#chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--line);
+}
+.head h2 { margin: 0; font-size: 18px; }
+.meta { color: var(--dim); font-size: 13px; }
+.tools { display: flex; gap: 6px; align-items: center; }
+.tools input { width: 180px; }
+#lines { list-style: none; margin: 0; padding: 10px 16px 40px; overflow: auto; flex: 1; }
+#lines li { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 3px 0; }
+#lines time { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 13px; padding-top: 1px; }
+#lines .who { font-weight: 600; margin-right: 6px; }
+#lines .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+#lines li.day { display: block; text-align: center; color: var(--dim); font-size: 12px; margin: 10px 0 4px; }
+mark { background: #f2b23355; color: inherit; border-radius: 2px; }
+.follow { position: absolute; right: 24px; bottom: 16px; border-color: var(--accent); }
+.empty { color: var(--dim); padding: 24px; text-align: center; }
+.status { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; color: var(--dim); font-size: 13px; }
+
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 38vh 1fr; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .tools input { width: 120px; }
+}

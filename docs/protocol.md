@@ -19,8 +19,12 @@ A client never uses plain HTTP, and never falls back from a pin that does not ma
 
 ```json
 {"service": "rac-native-network", "api": [1], "version": "1.0.0", "name": "RAC Native Network", "message": "",
- "relay": "rac.example.org:47110", "heartbeat_s": 15, "expiry_s": 45}
+ "relay": "rac.example.org:47110", "heartbeat_s": 15, "expiry_s": 45,
+ "chat_log": {"on": true, "key": false, "days": 90}}
 ```
+
+`chat_log` says whether this network keeps chat logs (below), whether a game needs a key to open one, and for how many days
+an idle log is kept. Older servers have no `chat_log`: they keep none.
 
 `relay` is where hosts register and where the codes in this network's lists are valid. Empty: there is none.
 
@@ -89,6 +93,50 @@ again: the server may have restarted.
 
 `DELETE` unlists it and answers `204`.
 
+## Chat logs
+
+The chat itself never goes through the network: it travels in the session, encrypted between the players (rac-engine's
+`chat.h`). A host whose players agreed to it can also send the lines it numbered to the network, which writes them to a file
+for whoever runs it, to read later (for testers: ideas said during a game are not lost). Nobody else can read them back.
+A game that does this must say so to every player, on the lobby and in the chat, before the first line is sent.
+
+`POST /v1/games/{game}/chats` opens a log. With `chat_log.key`, it needs `Authorization: Bearer <key>`.
+
+```json
+{"title": "Veldin together", "build": "rac1 dev", "mode": "coop"}
+```
+
+48, 64 and 32 bytes. The answer is `201` with `{"id": "1f0c...", "token": "...", "max_lines": 10000, "batch": 50}`; keep the
+token in memory, as a lobby's.
+
+`POST /v1/games/{game}/chats/{id}/lines`, with `Authorization: Bearer <token>`, adds lines, `batch` at most:
+
+```json
+{"lines": [{"n": 12, "member": 1, "name": "Ania", "text": "the wrench glitch is back after dying"}]}
+```
+
+`n` is the host's number for the line (from 1, rising). A line whose `n` is not above the highest kept is skipped, so a
+request sent again after a lost answer keeps nothing twice. The answer is `{"kept": 1}`. A log not written to for 30 minutes
+is closed; on `404` the host opens a new one (the server may have restarted). On `413 chat_full` it opens a new one too.
+
+`DELETE /v1/games/{game}/chats/{id}`, with the token, closes it: `204`.
+
+### For the operator
+
+With `-admin-token`, `https://<network>/admin/` shows the logs live, and the same with `Authorization: Bearer <admin token>`:
+
+| | |
+|---|---|
+| `GET /v1/admin/chats` | `{"chats": [{"id", "game_id", "title", "build", "mode", "started", "last", "lines", "bytes", "open", "file"}]}`, newest first |
+| `GET /v1/admin/chats/{id}?after=N` | `{"chat": {...}, "lines": [{"seq", "n", "member", "name", "text", "at"}]}`: the lines after `seq` N. Poll it to follow a game |
+| `GET /v1/admin/chats/{id}/file?format=txt&offset=60` | the log as text, times `offset` minutes east of UTC; `format=jsonl`: its file as kept |
+| `GET /v1/admin/chats.zip?offset=60` | every log, both ways, in one archive |
+| `DELETE /v1/admin/chats/{id}` | deletes it |
+
+Without the token every one is `401`, and after ten wrong ones from an address `429`. Without `-admin-token` (or from outside
+`-admin-allow`) they are all `404`. Files are `<chat-dir>/<game>/<started>_<id>.jsonl`: a `start` record, `line`s, and an
+`end`.
+
 ## Errors
 
 `{"error": {"code": "invalid", "message": "name: required"}}`. Act on `code`; `message` is for logs.
@@ -99,6 +147,6 @@ again: the server may have restarted.
 | 403 | `wrong_token` | |
 | 404 | `not_found` | gone, expired, or another game's |
 | 409 | `already_listed` | this code or address is in a list already |
-| 413 | `too_large` | over 8 KiB |
-| 429 | `rate_limited`, `too_many_lobbies` | wait `Retry-After` seconds; eight lobbies per address |
+| 413 | `too_large`, `chat_full` | over 8 KiB (64 KiB for chat lines); a chat log at its end |
+| 429 | `rate_limited`, `too_many_lobbies`, `too_many_chats` | wait `Retry-After` seconds; eight lobbies, four open chat logs per address |
 | 503 | `full` | 2,000 lobbies |
