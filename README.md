@@ -10,7 +10,8 @@ It is two small programs:
 | **network** (this repository, Go) | the list of open games, one list per game, over HTTPS | behind your HTTPS proxy, or its own |
 | **relay** ([rac-engine](https://github.com/RAC-Native/rac-engine)'s `rac-net-server --relay`, unchanged) | gives a host its code, introduces players to each other, and forwards their encrypted packets when their routers do not let them connect directly | UDP 47110 |
 
-There are no accounts, nothing is stored on disk, and no player address is logged by the directory. Players choose the
+There are no accounts, nothing is stored on disk, and no player address is logged by the directory. The one exception is
+optional: an operator may keep the chat of games whose host turned it on, for testers ([Chat logs](docs/protocol.md#chat-logs)). Players choose the
 server in the game's settings, so anyone can run one.
 
 ## Run your own
@@ -52,6 +53,9 @@ Set these in `.env` for Compose. `rac-native-network -help` lists every flag for
 | `RNN_NAME`, `RNN_MESSAGE` | shown to players |
 | `RNN_PORT` | the directory's port (8470) |
 | `RNN_RELAY_PORT` | the relay's UDP port (47110) |
+| `RNN_CHAT_DIR` | keep chat logs here (`/data/chats` in Compose); empty: none |
+| `RNN_ADMIN_TOKEN` | read them at `https://YOUR-HOST/admin/` (32 characters or more); `RNN_ADMIN_ALLOW` limits it to some addresses |
+| `RNN_CHAT_KEY`, `RNN_CHAT_DAYS`, `RNN_CHAT_MAX_MB` | a key games need to open a log; days an idle log is kept (90); space for all (500 MB) |
 
 ## Documentation
 

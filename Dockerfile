@@ -6,7 +6,7 @@ COPY go.mod ./
 COPY main.go ./
 COPY internal ./internal
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/rac-native-network . \
- && mkdir /out/data
+ && mkdir -p /out/data/chats
 
 FROM scratch
 COPY --from=build /out/rac-native-network /rac-native-network

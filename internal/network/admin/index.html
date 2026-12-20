@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RAC Native Network · chat</title>
+<link rel="stylesheet" href="admin.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="bolt"></span><b>RAC Native Network</b> <span data-t="chat">chat</span></div>
+  <div class="actions" id="actions" hidden>
+    <button id="zip" data-t="zip">Download all (.zip)</button>
+    <button id="logout" class="quiet" data-t="logout">Log out</button>
+  </div>
+</header>
+
+<form id="login" class="login" hidden>
+  <h1 data-t="login_title">Chat logs</h1>
+  <p data-t="login_text">Enter the admin token of this server (RNN_ADMIN_TOKEN).</p>
+  <input id="token" type="password" autocomplete="current-password" spellcheck="false" required>
+  <label><input id="remember" type="checkbox"> <span data-t="remember">Remember on this browser</span></label>
+  <button type="submit" data-t="enter">Enter</button>
+  <p id="login_error" class="error"></p>
+</form>
+
+<main id="app" hidden>
+  <aside>
+    <input id="filter_chats" type="search" data-tp="filter_chats" placeholder="Filter games">
+    <ul id="chats"></ul>
+    <p id="no_chats" class="empty" data-t="no_chats" hidden>No chat saved yet.</p>
+  </aside>
+  <section id="view">
+    <div id="pick" class="empty" data-t="pick">Pick a game on the left.</div>
+    <div id="chat" hidden>
+      <div class="head">
+        <div>
+          <h2 id="title"></h2>
+          <div id="meta" class="meta"></div>
+        </div>
+        <div class="tools">
+          <input id="filter_lines" type="search" data-tp="filter_lines" placeholder="Search">
+          <button id="txt">.txt</button>
+          <button id="jsonl">.jsonl</button>
+          <button id="copy" data-t="copy">Copy</button>
+          <button id="remove" class="danger" data-t="remove">Delete</button>
+        </div>
+      </div>
+      <ol id="lines"></ol>
+      <button id="follow" class="follow" data-t="follow" hidden>New lines ↓</button>
+    </div>
+  </section>
+</main>
+<p id="status" class="status"></p>
+</body>
+</html>

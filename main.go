@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,6 +56,13 @@ func run() error {
 	cert := str("cert", "RNN_TLS_CERT", "", "with -tls files: the certificate chain (PEM), read at the start: restart after renewing it")
 	key := str("key", "RNN_TLS_KEY", "", "with -tls files: the private key (PEM)")
 	data := str("data", "RNN_DATA", "data", "with -tls self-signed: where the certificate is kept")
+	chatDir := str("chat-dir", "RNN_CHAT_DIR", "", "keep games' chat logs in this folder; empty: none are kept")
+	chatKey := str("chat-key", "RNN_CHAT_KEY", "", "with -chat-dir: a game needs this key to open a log; empty: any game may")
+	chatDays := flag.Int("chat-days", intEnv("RNN_CHAT_DAYS", 90), "with -chat-dir: delete a log not written to for this many days, 0 never ($RNN_CHAT_DAYS)")
+	chatMB := flag.Int("chat-max-mb", intEnv("RNN_CHAT_MAX_MB", 500), "with -chat-dir: all logs together, the oldest deleted first ($RNN_CHAT_MAX_MB)")
+	adminToken := str("admin-token", "RNN_ADMIN_TOKEN", "", "the token for /admin/ and /v1/admin/ (32 characters or more); empty: no admin pages")
+	adminFile := str("admin-token-file", "RNN_ADMIN_TOKEN_FILE", "", "read -admin-token from this file (a Docker secret)")
+	adminAllow := str("admin-allow", "RNN_ADMIN_ALLOW", "", "only these addresses and prefixes reach the admin pages; empty: any, with the token")
 	private := flag.Bool("allow-private", env("RNN_ALLOW_PRIVATE", "") == "1", "list hosts with a private address, for a LAN ($RNN_ALLOW_PRIVATE=1)")
 	health := flag.Bool("healthcheck", false, "ask the running server whether it is well, and exit")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -75,9 +84,33 @@ func run() error {
 		return fmt.Errorf("-trusted-proxies: %w", err)
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	var chat *network.ChatStore
+	if *chatDir != "" {
+		chat, err = network.OpenChatStore(network.ChatConfig{
+			Dir: *chatDir, Key: *chatKey, Days: *chatDays, MaxBytes: int64(*chatMB) << 20,
+			OnWriteError: func(err error) { log.Error("chat log", "error", err) },
+		})
+		if err != nil {
+			return fmt.Errorf("-chat-dir: %w", err)
+		}
+	}
+	admin := network.ChatAdmin{Token: *adminToken}
+	if *adminFile != "" {
+		b, err := os.ReadFile(*adminFile)
+		if err != nil {
+			return fmt.Errorf("-admin-token-file: %w", err)
+		}
+		admin.Token = strings.TrimSpace(string(b))
+	}
+	if admin.Token != "" && len(admin.Token) < 32 {
+		return errors.New("-admin-token: 32 characters or more (openssl rand -hex 24)")
+	}
+	if admin.Allow, err = network.ParseProxies(*adminAllow); err != nil {
+		return fmt.Errorf("-admin-allow: %w", err)
+	}
 	api := network.NewServer(network.Config{
 		Name: *name, Message: *message, Version: version, Relay: *relay, Heartbeat: heartbeat,
-		TrustedProxies: trusted, AllowPrivate: *private, Log: log,
+		TrustedProxies: trusted, AllowPrivate: *private, Chat: chat, Admin: admin, Log: log,
 	}, network.NewStore(2000, 8, expiry))
 
 	srv := &http.Server{
@@ -120,7 +153,8 @@ func run() error {
 			failed <- srv.ListenAndServe()
 		}
 	}()
-	log.Info("listening", "address", *listen, "tls", *tlsMode, "relay", *relay, "version", version)
+	log.Info("listening", "address", *listen, "tls", *tlsMode, "relay", *relay, "version", version,
+		"chat_logs", chat != nil, "admin", admin.Token != "" && chat != nil)
 	select {
 	case err := <-failed:
 		return err
@@ -133,6 +167,13 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+func intEnv(key string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return def
 }
 
 // check is the container's health check: the image has no shell and no curl.

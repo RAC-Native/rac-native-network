@@ -19,11 +19,20 @@
   limits on memory, processor and processes. With [deploy/firewall.nft](../deploy/firewall.nft) they cannot open a connection to
   anything, and the relay's traffic has a ceiling, for each address and in all.
 
+- **Chat logs are off** unless the operator turns them on, and then only a host that chose to sends lines. Only the operator
+  reads them, with a token of 32 characters or more, compared in constant time; wrong tokens from an address are slowed down.
+  The admin page loads nothing from elsewhere and runs no inline script (a strict Content-Security-Policy), shows every line
+  as text, keeps the token in the browser and sends it only as a header, so no other site can act with it. Logs have limits
+  of their own: lines and bytes per log, logs open per address, days kept, and space in all (the oldest go first).
+
 ## What is not
 - **The network's operator.** The list says which key a host has, so whoever runs the directory could name their own. Use a
   network you trust, or your own.
 - **A code read aloud.** `K7QM-2XA` alone does not carry the host's key, so it is as safe as the relay is honest. The full code,
   made to be copied, does: `K7QM-2XA@relay.example.org#<key>`. A game found on the local network has no key either.
+- **A kept chat is readable by the operator**, in plain text on the server's disk. Its lines are what the players wrote, as
+  the host relayed them: the host could leave lines out or make them up. Players must be told; a game that keeps the chat says
+  so before the first line.
 - **Listed games are public.** Anyone can read a listed code and try to join. A game between friends is simply not listed:
   the code alone is enough.
 - **Players who connect directly learn each other's address**, as in any peer-to-peer game. The host can keep a game on the
