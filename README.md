@@ -70,4 +70,4 @@ go vet ./... && go test -race ./...
 tests/e2e/run.sh PATH/TO/rac-engine    # the real images, the real relay, two players
 ```
 
-MIT license.
+MIT license ([LICENSE](LICENSE)), RAC-Native contributors ([CREDITS.md](CREDITS.md)).
