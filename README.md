@@ -54,7 +54,7 @@ Set these in `.env` for Compose. `rac-native-network -help` lists every flag for
 | `RNN_PORT` | the directory's port (8470) |
 | `RNN_RELAY_PORT` | the relay's UDP port (47110) |
 | `RNN_CHAT_DIR` | keep chat logs here (`/data/chats` in Compose); empty: none |
-| `RNN_ADMIN_TOKEN` | read them at `https://YOUR-HOST/admin/` (32 characters or more); `RNN_ADMIN_ALLOW` limits it to some addresses |
+| `RNN_ADMIN_TOKEN` | see the open games, take one off the list, block a host and read the chat logs at `https://YOUR-HOST/admin/` (32 characters or more); `RNN_ADMIN_ALLOW` limits it to some addresses |
 | `RNN_CHAT_KEY`, `RNN_CHAT_DAYS`, `RNN_CHAT_MAX_MB` | a key games need to open a log; days an idle log is kept (90); space for all (500 MB) |
 
 ## Documentation

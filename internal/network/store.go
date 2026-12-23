@@ -19,6 +19,7 @@ var (
 	ErrFull     = errors.New("the network is full")
 	ErrTooMany  = errors.New("too many lobbies from this address")
 	ErrListed   = errors.New("this game is already listed")
+	ErrBlocked  = errors.New("this network's operator took this game off the list")
 )
 
 type entry struct {
@@ -39,16 +40,22 @@ type Store struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
+	blocks  map[string]*block // blocks.go
 }
 
 func NewStore(maxLobbies, maxPerOwner int, expiry time.Duration) *Store {
-	return &Store{MaxLobbies: maxLobbies, MaxPerOwner: maxPerOwner, Expiry: expiry, Now: time.Now, entries: map[string]*entry{}}
+	return &Store{MaxLobbies: maxLobbies, MaxPerOwner: maxPerOwner, Expiry: expiry, Now: time.Now, entries: map[string]*entry{}, blocks: map[string]*block{}}
 }
 
 func (s *Store) sweep(now time.Time) {
 	for id, e := range s.entries {
 		if now.Sub(e.seen) >= s.Expiry {
 			delete(s.entries, id)
+		}
+	}
+	for id, b := range s.blocks {
+		if !now.Before(b.until) {
+			delete(s.blocks, id)
 		}
 	}
 }
@@ -59,6 +66,9 @@ func (s *Store) Add(l Lobby, owner netip.Prefix) (Lobby, string, error) {
 	defer s.mu.Unlock()
 	now := s.Now()
 	s.sweep(now)
+	if s.blocked(&l, owner) {
+		return Lobby{}, "", ErrBlocked
+	}
 	if len(s.entries) >= s.MaxLobbies {
 		return Lobby{}, "", ErrFull
 	}

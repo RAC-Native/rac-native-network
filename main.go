@@ -94,7 +94,7 @@ func run() error {
 			return fmt.Errorf("-chat-dir: %w", err)
 		}
 	}
-	admin := network.ChatAdmin{Token: *adminToken}
+	admin := network.Admin{Token: *adminToken}
 	if *adminFile != "" {
 		b, err := os.ReadFile(*adminFile)
 		if err != nil {
@@ -154,7 +154,7 @@ func run() error {
 		}
 	}()
 	log.Info("listening", "address", *listen, "tls", *tlsMode, "relay", *relay, "version", version,
-		"chat_logs", chat != nil, "admin", admin.Token != "" && chat != nil)
+		"chat_logs", chat != nil, "admin", admin.Token != "")
 	select {
 	case err := <-failed:
 		return err

@@ -31,7 +31,7 @@ an idle log is kept. Older servers have no `chat_log`: they keep none.
 ## Every game is apart
 
 Lobbies live under their game: `/v1/games/{game}/lobbies`, where `{game}` is the engine's `RAC_GAME_ID` (1 to 4 for the four
-games; a mod uses its own number). No request returns lobbies of two games, and a lobby's id means nothing under another
+games; a mod uses its own number). No request returns lobbies of two games (but the operator's), and a lobby's id means nothing under another
 game's path. The engine checks again when players connect: a game refuses a peer with another game id, protocol major or
 simulation id, so even a code typed by hand cannot join two different games.
 
@@ -121,9 +121,9 @@ is closed; on `404` the host opens a new one (the server may have restarted). On
 
 `DELETE /v1/games/{game}/chats/{id}`, with the token, closes it: `204`.
 
-### For the operator
+## For the operator
 
-With `-admin-token`, `https://<network>/admin/` shows the logs live, and the same with `Authorization: Bearer <admin token>`:
+With `-admin-token`, `https://<network>/admin/` shows every game's lobbies and the chat logs live, and the same with `Authorization: Bearer <admin token>`:
 
 | | |
 |---|---|
@@ -132,9 +132,17 @@ With `-admin-token`, `https://<network>/admin/` shows the logs live, and the sam
 | `GET /v1/admin/chats/{id}/file?format=txt&offset=60` | the log as text, times `offset` minutes east of UTC; `format=jsonl`: its file as kept |
 | `GET /v1/admin/chats.zip?offset=60` | every log, both ways, in one archive |
 | `DELETE /v1/admin/chats/{id}` | deletes it |
+| `GET /v1/admin/lobbies` | `{"lobbies": [...], "blocks": [{"id", "host", "game_id", "name", "until", "left_s"}]}`: the lobbies of every game, each as in its list with `seen_s`, the seconds since its last heartbeat |
+| `DELETE /v1/admin/lobbies/{id}` | takes one game off the list, and keeps it off for 12 hours: `{"block": {...}}` |
+| `POST /v1/admin/blocks` | `{"lobby": "<id>", "minutes": 1440}` blocks that lobby's host, by its address and its key, for up to 30 days: `201` with `{"block": {...}, "removed": 2}`, the lobbies that went |
+| `DELETE /v1/admin/blocks/{id}` | lifts a block, of either kind |
+
+A game taken off gets `404` on its next heartbeat, then `403 blocked` when it lists itself again; it keeps trying, more and
+more slowly, and is back once the block ends. This changes the list only: a session already running goes on, and a player who
+has its code can still join it. Blocks are kept in memory, so a restart lifts them.
 
 Without the token every one is `401`, and after ten wrong ones from an address `429`. Without `-admin-token` (or from outside
-`-admin-allow`) they are all `404`. Files are `<chat-dir>/<game>/<started>_<id>.jsonl`: a `start` record, `line`s, and an
+`-admin-allow`) they are all `404`. Chat files are `<chat-dir>/<game>/<started>_<id>.jsonl`: a `start` record, `line`s, and an
 `end`.
 
 ## Errors
@@ -145,6 +153,7 @@ Without the token every one is `401`, and after ten wrong ones from an address `
 |---|---|---|
 | 400 | `invalid`, `bad_request` | the request is wrong: do not repeat it |
 | 403 | `wrong_token` | |
+| 403 | `blocked` | the operator took this game, or its host, off the list for a while |
 | 404 | `not_found` | gone, expired, or another game's |
 | 409 | `already_listed` | this code or address is in a list already |
 | 413 | `too_large`, `chat_full` | over 8 KiB (64 KiB for chat lines); a chat log at its end |

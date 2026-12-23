@@ -19,6 +19,9 @@
   limits on memory, processor and processes. With [deploy/firewall.nft](../deploy/firewall.nft) they cannot open a connection to
   anything, and the relay's traffic has a ceiling, for each address and in all.
 
+- **The operator can take a game off the list and block its host**, with the admin token only (below). A block holds the
+  host's address and key in memory, is never written down, and ends by itself. The admin page does not show addresses, beyond
+  those a host with an open port publishes itself.
 - **Chat logs are off** unless the operator turns them on, and then only a host that chose to sends lines. Only the operator
   reads them, with a token of 32 characters or more, compared in constant time; wrong tokens from an address are slowed down.
   The admin page loads nothing from elsewhere and runs no inline script (a strict Content-Security-Policy), shows every line
