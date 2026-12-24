@@ -270,6 +270,9 @@ func (s *ChatStore) Open(game uint32, o ChatOpen, owner netip.Prefix) (ChatInfo,
 		ID: id, GameID: game, Title: title, Build: build, Mode: mode, Started: now, Last: now, Open: true, File: name,
 	}}
 	if err := s.write(l, []chatRecord{{Type: "start", ID: id, GameID: game, Title: title, Build: build, Mode: mode, At: now}}, os.O_EXCL); err != nil {
+		if !errors.Is(err, fs.ErrExist) {
+			os.Remove(l.path) // (no log of ours would point to it: never deleted)
+		}
 		return ChatInfo{}, "", err
 	}
 	token := randomHex(32)

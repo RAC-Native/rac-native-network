@@ -392,3 +392,20 @@ func TestChatDiskFull(t *testing.T) {
 		t.Fatalf("%v bytes on the disk, %d counted, %v", st.Size(), info.Bytes, err)
 	}
 }
+
+// a log that cannot be started leaves no file: nothing would ever delete it
+func TestChatOpenOnAFullDisk(t *testing.T) {
+	c := newChatRig(t, nil)
+	c.chat.put = func(f *os.File, b []byte) (int, error) {
+		n, _ := f.Write(b[:len(b)/2])
+		return n, errors.New("no space left on device")
+	}
+	if w := c.raw("POST", "/v1/games/1/chats", "", `{"title":"Veldin together"}`); w.Code < 500 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if files, _ := os.ReadDir(filepath.Join(c.dir, "1")); len(files) != 0 {
+		t.Fatalf("%d files left", len(files))
+	}
+	c.chat.put = (*os.File).Write
+	c.open("1")
+}
