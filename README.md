@@ -71,3 +71,7 @@ tests/e2e/run.sh PATH/TO/rac-engine    # the real images, the real relay, two pl
 ```
 
 MIT license ([LICENSE](LICENSE)), RAC-Native contributors ([CREDITS.md](CREDITS.md)).
+
+## How we use AI
+
+RAC Native is a fan project led by people and built with heavy use of AI coding tools, mainly Claude. AI writes much of the code. We decide what to build, set the direction and playtest the games. The code is public, so you can judge it for yourself.
