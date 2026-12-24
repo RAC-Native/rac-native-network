@@ -29,7 +29,7 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	AllowPrivate   bool       // list hosts with a private address (a network for one LAN)
 	Chat           *ChatStore // nil: no chat logs (chat.go)
-	Admin          ChatAdmin  // who reads them
+	Admin          Admin      // who runs the network (admin.go)
 	Log            *slog.Logger
 }
 
@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /v1/games/{game}/lobbies/{id}", s.update)
 	mux.HandleFunc("DELETE /v1/games/{game}/lobbies/{id}", s.remove)
 	s.chatRoutes(mux)
+	s.adminRoutes(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() { // net/http would log it with the caller's address
 			if p := recover(); p != nil {
@@ -268,6 +269,8 @@ func (s *Server) refuse(w http.ResponseWriter, err error) {
 		status, code = http.StatusNotFound, "not_found"
 	case errors.Is(err, ErrToken):
 		status, code = http.StatusForbidden, "wrong_token"
+	case errors.Is(err, ErrBlocked):
+		status, code = http.StatusForbidden, "blocked"
 	case errors.Is(err, ErrListed):
 		status, code = http.StatusConflict, "already_listed"
 	case errors.Is(err, ErrTooMany):

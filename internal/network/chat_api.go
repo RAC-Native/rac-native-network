@@ -4,44 +4,28 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"crypto/subtle"
-	"embed"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
 
-//go:embed admin
-var adminFiles embed.FS
-
 const maxLinesBody = 64 << 10
-
-// ChatAdmin is how the operator reaches the logs.
-type ChatAdmin struct {
-	Token string         // the admin token; empty: no admin pages or API at all
-	Allow []netip.Prefix // not empty: only callers from these addresses
-}
 
 func (s *Server) chatRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/games/{game}/chats", s.chatOpen)
 	mux.HandleFunc("POST /v1/games/{game}/chats/{id}/lines", s.chatLines)
 	mux.HandleFunc("DELETE /v1/games/{game}/chats/{id}", s.chatClose)
 
-	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/admin/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("GET /admin/{file...}", s.adminPage)
 	mux.HandleFunc("GET /v1/admin/chats", s.admin(s.adminList))
-	mux.HandleFunc("GET /v1/admin/chats.zip", s.admin(s.adminZip))
-	mux.HandleFunc("GET /v1/admin/chats/{id}", s.admin(s.adminLines))
-	mux.HandleFunc("GET /v1/admin/chats/{id}/file", s.admin(s.adminFile))
-	mux.HandleFunc("DELETE /v1/admin/chats/{id}", s.admin(s.adminRemove))
+	mux.HandleFunc("GET /v1/admin/chats.zip", s.admin(s.withChat(s.adminZip)))
+	mux.HandleFunc("GET /v1/admin/chats/{id}", s.admin(s.withChat(s.adminLines)))
+	mux.HandleFunc("GET /v1/admin/chats/{id}/file", s.admin(s.withChat(s.adminFile)))
+	mux.HandleFunc("DELETE /v1/admin/chats/{id}", s.admin(s.withChat(s.adminRemove)))
 }
 
 func (s *Server) chatInfo() map[string]any {
@@ -147,74 +131,22 @@ func same(a, b string) bool {
 	return subtle.ConstantTimeCompare(ha[:], hb[:]) == 1
 }
 
-// adminAllowed says whether the caller may reach the admin pages at all. Everything about them is a 404 otherwise.
-func (s *Server) adminAllowed(r *http.Request) bool {
-	if s.cfg.Admin.Token == "" || s.cfg.Chat == nil {
-		return false
-	}
-	if len(s.cfg.Admin.Allow) == 0 {
-		return true
-	}
-	ip := clientIP(r, s.cfg.TrustedProxies)
-	for _, p := range s.cfg.Admin.Allow {
-		if p.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
-
-// admin checks the admin token. A caller that keeps getting it wrong is made to wait.
-func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
+// withChat answers 404 on a network that keeps no chat logs.
+func (s *Server) withChat(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.adminAllowed(r) {
-			http.NotFound(w, r)
-			return
-		}
-		who := owner(clientIP(r, s.cfg.TrustedProxies))
-		if !same(bearer(r), s.cfg.Admin.Token) {
-			if !s.logins.Allow(who) {
-				w.Header().Set("Retry-After", "60")
-				fail(w, http.StatusTooManyRequests, "rate_limited", "too many wrong tokens")
-				return
-			}
-			fail(w, http.StatusUnauthorized, "wrong_token", "the admin token is needed")
+		if s.cfg.Chat == nil {
+			fail(w, http.StatusNotFound, "not_found", "this network keeps no chat logs")
 			return
 		}
 		next(w, r)
 	}
 }
 
-func (s *Server) adminPage(w http.ResponseWriter, r *http.Request) {
-	if !s.adminAllowed(r) {
-		http.NotFound(w, r)
-		return
-	}
-	name := r.PathValue("file")
-	if name == "" {
-		name = "index.html"
-	}
-	b, err := adminFiles.ReadFile("admin/" + name)
-	if err != nil || strings.Contains(name, "/") {
-		http.NotFound(w, r)
-		return
-	}
-	h := w.Header()
-	switch filepath.Ext(name) {
-	case ".html":
-		h.Set("Content-Type", "text/html; charset=utf-8")
-	case ".js":
-		h.Set("Content-Type", "text/javascript; charset=utf-8")
-	case ".css":
-		h.Set("Content-Type", "text/css; charset=utf-8")
-	}
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("X-Frame-Options", "DENY")
-	w.Write(b)
-}
-
 func (s *Server) adminList(w http.ResponseWriter, _ *http.Request) {
+	if s.cfg.Chat == nil {
+		reply(w, http.StatusOK, map[string]any{"chats": []ChatInfo{}})
+		return
+	}
 	reply(w, http.StatusOK, map[string]any{"chats": s.cfg.Chat.List()})
 }
 

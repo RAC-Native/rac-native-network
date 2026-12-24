@@ -22,7 +22,7 @@ type chatRig struct {
 	chat *ChatStore
 }
 
-func newChatRig(t *testing.T, change func(*ChatConfig), admin ...ChatAdmin) *chatRig {
+func newChatRig(t *testing.T, change func(*ChatConfig), admin ...Admin) *chatRig {
 	c := &chatRig{dir: t.TempDir()}
 	var now *time.Time
 	cfg := ChatConfig{Dir: c.dir, Now: func() time.Time {
@@ -36,7 +36,7 @@ func newChatRig(t *testing.T, change func(*ChatConfig), admin ...ChatAdmin) *cha
 	}
 	var err error
 	c.rig = newRig(t, func(s *Config) {
-		s.Admin = ChatAdmin{Token: adminToken}
+		s.Admin = Admin{Token: adminToken}
 		if len(admin) > 0 {
 			s.Admin = admin[0]
 		}
@@ -162,7 +162,7 @@ func TestChatLog(t *testing.T) {
 	}
 }
 
-func TestChatAdmin(t *testing.T) {
+func TestAdmin(t *testing.T) {
 	c := newChatRig(t, nil)
 	o := c.open("3")
 	c.json("POST", "/v1/games/3/chats/"+o.ID+"/lines", o.Token, `{"lines":[{"n":1,"name":"P1","text":"hello"}]}`, nil)
@@ -223,25 +223,33 @@ func TestChatAdmin(t *testing.T) {
 	}
 }
 
-func TestChatAdminOff(t *testing.T) {
+func TestAdminOff(t *testing.T) {
 	// no admin token: the pages are not there at all
-	c := newChatRig(t, nil, ChatAdmin{})
+	c := newChatRig(t, nil, Admin{})
 	for _, p := range []string{"/admin/", "/v1/admin/chats", "/admin/app.js"} {
 		if s := c.raw("GET", p, adminToken, "").Code; s != 404 {
 			t.Fatalf("%s: %d", p, s)
 		}
 	}
 	// only from some addresses
-	c = newChatRig(t, nil, ChatAdmin{Token: adminToken, Allow: mustPrefixes(t, "192.168.1.0/24")})
+	c = newChatRig(t, nil, Admin{Token: adminToken, Allow: mustPrefixes(t, "192.168.1.0/24")})
 	if s := c.raw("GET", "/v1/admin/chats", adminToken, "").Code; s != 404 {
 		t.Fatalf("outside: %d", s)
 	}
 	if s := c.raw("GET", "/v1/admin/chats", adminToken, "", "192.168.1.20:5").Code; s != 200 {
 		t.Fatalf("inside: %d", s)
 	}
-	// no chat logs: no admin either, and games are told
-	r := newRig(t, func(s *Config) { s.Admin = ChatAdmin{Token: adminToken} })
-	if s := r.raw("GET", "/v1/admin/chats", adminToken, "").Code; s != 404 {
+	// no chat logs: the operator still has the lobbies, and games are told
+	r := newRig(t, func(s *Config) { s.Admin = Admin{Token: adminToken} })
+	if w := r.raw("GET", "/v1/admin/chats", adminToken, ""); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"chats":[]}` {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	for _, p := range []string{"/v1/admin/chats.zip", "/v1/admin/chats/x", "/v1/admin/chats/x/file"} {
+		if s := r.raw("GET", p, adminToken, "").Code; s != 404 {
+			t.Fatalf("%s: %d", p, s)
+		}
+	}
+	if s := r.raw("GET", "/v1/admin/lobbies", adminToken, "").Code; s != 200 {
 		t.Fatalf("%d", s)
 	}
 	var info struct {

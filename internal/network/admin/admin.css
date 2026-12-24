@@ -72,3 +72,30 @@ mark { background: #f2b23355; color: inherit; border-radius: 2px; }
   aside { border-right: 0; border-bottom: 1px solid var(--line); }
   .tools input { width: 120px; }
 }
+
+nav { display: flex; gap: 6px; margin-right: auto; margin-left: 12px; }
+nav button { background: none; border-color: transparent; color: var(--dim); }
+nav button.on { color: var(--text); border-color: var(--accent); }
+.count { color: var(--accent); font-weight: 600; }
+.page { flex: 1; overflow: auto; padding: 16px; width: min(980px, 100%); margin: 0 auto; }
+.page h2 { margin: 0 0 4px; font-size: 18px; }
+.page #blocks { margin-top: 28px; }
+.note { margin: 0 0 12px; color: var(--dim); font-size: 13px; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cards li {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
+}
+.cards li > div:first-child { min-width: 0; flex: 1 1 320px; overflow-wrap: anywhere; }
+.cards .t { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.cards .s { color: var(--dim); font-size: 13px; }
+.badge { font-size: 12px; font-weight: 400; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; white-space: nowrap; }
+.badge.live { color: var(--live); border-color: var(--live); }
+.row { display: flex; gap: 8px; justify-content: flex-end; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: min(440px, 92vw); }
+dialog::backdrop { background: #0009; }
+dialog h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+dialog p { color: var(--dim); }
+dialog label { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+@media (max-width: 760px) { header { flex-wrap: wrap; } nav { margin-left: 0; } }

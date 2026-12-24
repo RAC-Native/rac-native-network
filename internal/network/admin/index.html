@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>RAC Native Network · chat</title>
+<title>RAC Native Network · admin</title>
 <link rel="stylesheet" href="admin.css">
 <script src="app.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="brand"><span class="bolt"></span><b>RAC Native Network</b> <span data-t="chat">chat</span></div>
+  <div class="brand"><span class="bolt"></span><b>RAC Native Network</b></div>
+  <nav id="tabs" hidden>
+    <button id="tab_lobbies"><span data-t="games">Games</span> <span id="count" class="count"></span></button>
+    <button id="tab_chats" data-t="chat">Chat</button>
+  </nav>
   <div class="actions" id="actions" hidden>
     <button id="zip" data-t="zip">Download all (.zip)</button>
     <button id="logout" class="quiet" data-t="logout">Log out</button>
@@ -18,13 +22,43 @@
 </header>
 
 <form id="login" class="login" hidden>
-  <h1 data-t="login_title">Chat logs</h1>
+  <h1 data-t="login_title">Administration</h1>
   <p data-t="login_text">Enter the admin token of this server (RNN_ADMIN_TOKEN).</p>
   <input id="token" type="password" autocomplete="current-password" spellcheck="false" required>
   <label><input id="remember" type="checkbox"> <span data-t="remember">Remember on this browser</span></label>
   <button type="submit" data-t="enter">Enter</button>
   <p id="login_error" class="error"></p>
 </form>
+
+<div id="lobbies" class="page" hidden>
+  <h2 data-t="open_games">Open games</h2>
+  <p class="note" data-t="note">Only the list is changed here: a game already running goes on, and whoever has its code can still join it.</p>
+  <ul id="lobby_list" class="cards"></ul>
+  <p id="no_lobbies" class="empty" data-t="no_lobbies" hidden>No public game is open.</p>
+  <div id="blocks" hidden>
+    <h2 data-t="kept_off">Kept off the list</h2>
+    <ul id="block_list" class="cards"></ul>
+  </div>
+</div>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 id="ask_title"></h2>
+    <p id="ask_text"></p>
+    <label id="ask_time" hidden><span data-t="for_how_long">For how long</span>
+      <select id="minutes">
+        <option value="60" data-t="h1">1 hour</option>
+        <option value="1440" data-t="d1" selected>1 day</option>
+        <option value="10080" data-t="d7">7 days</option>
+        <option value="43200" data-t="d30">30 days</option>
+      </select>
+    </label>
+    <div class="row">
+      <button value="no" class="quiet" data-t="cancel">Cancel</button>
+      <button value="yes" id="ask_yes" class="danger"></button>
+    </div>
+  </form>
+</dialog>
 
 <main id="app" hidden>
   <aside>
