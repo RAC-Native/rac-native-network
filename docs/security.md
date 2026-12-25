@@ -38,8 +38,10 @@
   so before the first line.
 - **Listed games are public.** Anyone can read a listed code and try to join. A game between friends is simply not listed:
   the code alone is enough.
-- **Players who connect directly learn each other's address**, as in any peer-to-peer game. The host can keep a game on the
-  relay (`LobbyConfig::punching`).
+- **A host and its guests can learn each other's address**, as in any peer-to-peer game: the relay tells it to both, so that they
+  can connect directly. That holds for anyone who has the code, before joining the game, and a listed code is public. A game kept
+  on the relay (`LobbyConfig::punching`) does not hide it: the relay still answers who asks. Guests do not learn each other's
+  address from the relay, which introduces only the host and a guest.
 - **A false lobby** can be listed with a made-up code. Joining it fails, and it counts towards its sender's limit.
 - **A lapsed lobby's code can be listed by someone else** who read it on the list, under another name, until that entry ends.
   Listed with another key, it cannot be joined. The real listing comes back when the other one stops.

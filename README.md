@@ -8,7 +8,7 @@ It is two small programs:
 | | What it does | Port |
 |---|---|---|
 | **network** (this repository, Go) | the list of open games, one list per game, over HTTPS | behind your HTTPS proxy, or its own |
-| **relay** ([rac-engine](https://github.com/RAC-Native/rac-engine)'s `rac-net-server --relay`, unchanged) | gives a host its code, introduces players to each other, and forwards their encrypted packets when their routers do not let them connect directly | UDP 47110 |
+| **relay** ([rac-engine](https://github.com/RAC-Native/rac-engine)'s `rac-net-server --relay`, unchanged) | gives a host its code, introduces the host and each guest to each other, and forwards their encrypted packets when their routers do not let them connect directly | UDP 47110 |
 
 There are no accounts, nothing is stored on disk, and no player address is logged by the directory. The one exception is
 optional: an operator may keep the chat of games whose host turned it on, for testers ([Chat logs](docs/protocol.md#chat-logs)). Players choose the
