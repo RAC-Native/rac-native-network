@@ -113,6 +113,7 @@ type ChatStore struct {
 	logs  map[string]*chatLog
 	total int64
 	swept time.Time
+	put   func(*os.File, []byte) (int, error) // (tests: a full disk)
 }
 
 // OpenChatStore reads what Dir already holds.
@@ -138,7 +139,7 @@ func OpenChatStore(cfg ChatConfig) (*ChatStore, error) {
 	if err := os.MkdirAll(cfg.Dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &ChatStore{cfg: cfg, logs: map[string]*chatLog{}}
+	s := &ChatStore{cfg: cfg, logs: map[string]*chatLog{}, put: (*os.File).Write}
 	err := filepath.WalkDir(cfg.Dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, chatSuffix) {
 			return err
@@ -269,6 +270,9 @@ func (s *ChatStore) Open(game uint32, o ChatOpen, owner netip.Prefix) (ChatInfo,
 		ID: id, GameID: game, Title: title, Build: build, Mode: mode, Started: now, Last: now, Open: true, File: name,
 	}}
 	if err := s.write(l, []chatRecord{{Type: "start", ID: id, GameID: game, Title: title, Build: build, Mode: mode, At: now}}, os.O_EXCL); err != nil {
+		if !errors.Is(err, fs.ErrExist) {
+			os.Remove(l.path) // (no log of ours would point to it: never deleted)
+		}
 		return ChatInfo{}, "", err
 	}
 	token := randomHex(32)
@@ -368,7 +372,7 @@ func (s *ChatStore) end(l *chatLog, now time.Time) {
 	s.write(l, []chatRecord{{Type: "end", At: now}}, 0) // a log whose end could not be written is still a log
 }
 
-// write adds records at the end of a log's file, whole lines only.
+// write adds records at the end of a log's file, whole lines only: what a full disk cut short is taken off again.
 func (s *ChatStore) write(l *chatLog, records []chatRecord, flag int) error {
 	var b []byte
 	for _, r := range records {
@@ -381,9 +385,12 @@ func (s *ChatStore) write(l *chatLog, records []chatRecord, flag int) error {
 	}
 	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND|flag, 0o600)
 	if err == nil {
-		_, err = f.Write(b)
+		_, err = s.put(f, b)
 		if err2 := f.Close(); err == nil {
 			err = err2
+		}
+		if err != nil {
+			os.Truncate(l.path, l.info.Bytes)
 		}
 	}
 	if err != nil {

@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"net/netip"
@@ -351,4 +353,59 @@ func TestChatSpace(t *testing.T) {
 	if len(entries) != len(l) {
 		t.Fatalf("%d files, %d logs", len(entries), len(l))
 	}
+}
+
+// a disk that fills in the middle of a line: nothing of that try stays, and the game's next one is read back whole
+func TestChatDiskFull(t *testing.T) {
+	c := newChatRig(t, nil)
+	o := c.open("1")
+	say := func(first int) int {
+		b := fmt.Sprintf(`{"lines":[{"n":%d,"name":"Ania","text":"one"},{"n":%d,"name":"Daino","text":"two"},{"n":%d,"text":"three"}]}`,
+			first, first+1, first+2)
+		return c.raw("POST", "/v1/games/1/chats/"+o.ID+"/lines", o.Token, b).Code
+	}
+	n := 1
+	for _, quarters := range []int{0, 1, 2, 3} {
+		c.chat.put = func(f *os.File, b []byte) (int, error) {
+			n, _ := f.Write(b[:len(b)*quarters/4])
+			return n, errors.New("no space left on device")
+		}
+		if s := say(n); s < 500 {
+			t.Fatalf("on a full disk: %d", s)
+		}
+		c.chat.put = (*os.File).Write
+		if s := say(n); s != 200 {
+			t.Fatalf("again: %d", s)
+		}
+		n += 3
+	}
+	info, lines, err := c.chat.Lines(o.ID, 0)
+	if err != nil || len(lines) != n-1 {
+		t.Fatalf("%d lines of %d, %v", len(lines), n-1, err)
+	}
+	for i, l := range lines {
+		if l.Number != uint32(i+1) || l.Seq != i+1 {
+			t.Fatalf("line %d: %+v", i+1, l)
+		}
+	}
+	if st, err := os.Stat(filepath.Join(c.dir, "1", info.File)); err != nil || st.Size() != info.Bytes {
+		t.Fatalf("%v bytes on the disk, %d counted, %v", st.Size(), info.Bytes, err)
+	}
+}
+
+// a log that cannot be started leaves no file: nothing would ever delete it
+func TestChatOpenOnAFullDisk(t *testing.T) {
+	c := newChatRig(t, nil)
+	c.chat.put = func(f *os.File, b []byte) (int, error) {
+		n, _ := f.Write(b[:len(b)/2])
+		return n, errors.New("no space left on device")
+	}
+	if w := c.raw("POST", "/v1/games/1/chats", "", `{"title":"Veldin together"}`); w.Code < 500 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if files, _ := os.ReadDir(filepath.Join(c.dir, "1")); len(files) != 0 {
+		t.Fatalf("%d files left", len(files))
+	}
+	c.chat.put = (*os.File).Write
+	c.open("1")
 }
