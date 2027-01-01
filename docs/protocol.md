@@ -80,8 +80,7 @@ Texts are one line of UTF-8; unprintable characters are removed. The answer is `
 The token is needed to change the lobby: keep it in memory, never show it.
 
 With `port` the host's address is published to everyone who reads the list. A game must ask the player first. With `code` it
-is not, but the relay still introduces players who join to each other so they can connect directly, unless the host turned
-that off.
+is not published in the list; the host and a guest still learn each other's when they connect directly ([security.md](security.md)).
 
 ## `PATCH` and `DELETE /v1/games/{game}/lobbies/{id}`
 
