@@ -35,8 +35,12 @@ jobs:
       - run: tests/e2e/run.sh engine
       - run: sudo nft list table inet rac_network
       - name: the engine's own network tests, with sanitizers
-        # (optimised: the screen sharing tests judge the picture by the clock, and the encoder built without is too slow for them)
+        # (optimised, and two of the screen sharing's without the sanitizers: they judge the picture by the clock, and the encoder is
+        # too slow for them here otherwise)
         run: |
           cmake -S engine/tests/net -B build/net -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSANITIZE=ON >/dev/null
           cmake --build build/net -j 4 >/dev/null
-          ctest --test-dir build/net --output-on-failure
+          ctest --test-dir build/net --output-on-failure -E '^net_screen_share_(share|quality)$'
+          cmake -S engine/tests/net -B build/net-plain -DCMAKE_BUILD_TYPE=Release >/dev/null
+          cmake --build build/net-plain -j 4 --target net_screen_share >/dev/null
+          ctest --test-dir build/net-plain --output-on-failure --no-tests=error -R '^net_screen_share_(share|quality)$'
