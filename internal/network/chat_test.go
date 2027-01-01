@@ -328,6 +328,24 @@ func TestChatKeyAndLimits(t *testing.T) {
 	}
 }
 
+func TestChatNumber(t *testing.T) {
+	c := newChatRig(t, func(cfg *ChatConfig) { cfg.MaxLogs = 3; cfg.MaxPerOwner = 10 })
+	var ids []string
+	for range 6 {
+		o := c.open("1")
+		c.raw("DELETE", "/v1/games/1/chats/"+o.ID, o.Token, "")
+		ids = append(ids, o.ID)
+		c.now = c.now.Add(time.Second) // (within the minute between two sweeps)
+	}
+	l := c.chat.List()
+	if len(l) != 3 || l[0].ID != ids[5] || l[2].ID != ids[3] {
+		t.Fatalf("%+v", l)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(c.dir, "1")); len(entries) != 3 {
+		t.Fatalf("%d files", len(entries))
+	}
+}
+
 func TestChatSpace(t *testing.T) {
 	c := newChatRig(t, func(cfg *ChatConfig) { cfg.MaxBytes = 1200; cfg.MaxPerOwner = 10 })
 	var ids []string

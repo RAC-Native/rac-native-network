@@ -45,6 +45,7 @@ type ChatConfig struct {
 	Key          string        // not empty: a game needs it to open a log
 	Days         int           // a log not written to for this long is deleted; 0: never
 	MaxBytes     int64         // all logs together; the oldest go first. 0: no limit
+	MaxLogs      int           // logs kept, open or not: each has a description in memory; the oldest go first
 	MaxLogBytes  int64         // one log
 	MaxLogLines  int           // one log
 	MaxOpen      int           // logs being written, in all
@@ -120,6 +121,9 @@ type ChatStore struct {
 func OpenChatStore(cfg ChatConfig) (*ChatStore, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.MaxLogs == 0 {
+		cfg.MaxLogs = 20_000
 	}
 	if cfg.MaxLogBytes == 0 {
 		cfg.MaxLogBytes = 2 << 20
@@ -404,9 +408,12 @@ func (s *ChatStore) write(l *chatLog, records []chatRecord, flag int) error {
 	return nil
 }
 
-// sweep closes idle logs and deletes old ones, and the oldest while all of them are over MaxBytes.
+// sweep closes idle logs and deletes old ones, and the oldest while all of them are over MaxBytes or more than MaxLogs.
 func (s *ChatStore) sweep(now time.Time) {
-	if now.Sub(s.swept) < time.Minute && (s.cfg.MaxBytes == 0 || s.total <= s.cfg.MaxBytes) {
+	over := func() bool {
+		return len(s.logs) > s.cfg.MaxLogs || (s.cfg.MaxBytes > 0 && s.total > s.cfg.MaxBytes)
+	}
+	if now.Sub(s.swept) < time.Minute && !over() {
 		return
 	}
 	s.swept = now
@@ -426,10 +433,10 @@ func (s *ChatStore) sweep(now time.Time) {
 			byAge = append(byAge, l)
 		}
 	}
-	if s.cfg.MaxBytes > 0 && s.total > s.cfg.MaxBytes {
+	if over() {
 		sort.Slice(byAge, func(i, j int) bool { return byAge[i].info.Last.Before(byAge[j].info.Last) })
 		for _, l := range byAge {
-			if s.total <= s.cfg.MaxBytes {
+			if !over() {
 				break
 			}
 			s.delete(l)
